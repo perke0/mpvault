@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080c10">
+  <title>PipeSort algorithm explained – Sorting wide integers | MPVault</title>
+  <meta name="description" content="Learn how the PipeSort algorithm orders 128-bit, 256-bit and 512-bit integers in C and C++. Trace a stable index sort, compare timings and run a C example.">
+  <meta name="author" content="Matija Perovic">
+  <link rel="canonical" href="https://mpvault.vastsiren65536.chatgpt.site/pipesort/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MPVault">
+  <meta property="og:title" content="PipeSort algorithm explained – Sorting wide integers | MPVault">
+  <meta property="og:description" content="Learn how the PipeSort algorithm orders 128-bit, 256-bit and 512-bit integers in C and C++. Trace a stable index sort, compare timings and run a C example.">
+  <meta property="og:url" content="https://mpvault.vastsiren65536.chatgpt.site/pipesort/">
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../guide.css">
+</head>
+<body class="guide pipe">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.388-1.335-1.757-1.335-1.757-1.087-.743.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.997.108-.775.417-1.305.76-1.605-2.665-.305-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.304-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.872.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.62-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.595 24 12.297c0-6.627-5.373-12-12-12"/>
+    </symbol>
+    <symbol id="search" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+        <circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/>
+      </g>
+    </symbol>
+    <symbol id="info" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9.1"/><path d="M12 11v5m0-8.5v.3"/>
+      </g>
+    </symbol>
+  </svg>
+
+  <a class="skip" href="#example">Skip to example</a>
+  <header class="site-header">
+    <nav class="wrap" aria-label="Main navigation">
+      <a class="brand" href="../index.html" aria-label="MPVault home"><img src="../mark.svg" width="34" height="36" alt="">MPVault</a>
+      <a href="../index.html#projects">Projects</a>
+      <a href="../index.html#about">About</a>
+      <a class="github-link" href="https://github.com/perke0/PipeSort" aria-label="PipeSort on GitHub">
+        <svg class="icon" aria-hidden="true"><use href="#github"/></svg><span>GitHub</span>
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <article itemscope itemtype="https://schema.org/TechArticle">
+      <link itemprop="mainEntityOfPage" href="https://mpvault.vastsiren65536.chatgpt.site/pipesort/">
+      <meta itemprop="headline" content="PipeSort algorithm explained">
+      <header class="guide-hero">
+        <div class="wrap">
+          <div class="summary">
+            <ol class="crumbs" aria-label="Breadcrumb" itemscope itemtype="https://schema.org/BreadcrumbList">
+              <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                <a href="../index.html" itemprop="item"><span itemprop="name">MPVault</span></a><meta itemprop="position" content="1">
+              </li>
+              <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                <span itemprop="name">PipeSort</span><meta itemprop="position" content="2">
+              </li>
+            </ol>
+            <h1>Pipe<span>Sort</span></h1>
+            <p itemprop="description">How the PipeSort algorithm orders wide unsigned integers, skips shared bytes and keeps 512-bit keys in place.</p>
+            <div class="byline">
+              <span itemprop="author" itemscope itemtype="https://schema.org/Person">
+                By <a itemprop="url" href="https://github.com/perke0"><span itemprop="name">Matija Perovic</span></a>
+              </span>
+              <div class="languages"><span>C11</span><span>C++11</span><span>MIT</span></div>
+            </div>
+          </div>
+          <figure class="demo">
+            <svg viewBox="-13 -21 526 264" role="img" aria-labelledby="pipe-diagram">
+              <title id="pipe-diagram">Five wide integers share the same prefix. The paths connect their last bytes, 42, 86, 17, 63 and 09, to their positions in ascending order.</title>
+              <defs>
+                <g id="routes" fill="none">
+                  <path pathLength="100" d="M106 33 C235 33 265 115 394 115"/>
+                  <path pathLength="100" d="M106 74 C235 74 265 197 394 197"/>
+                  <path pathLength="100" d="M106 115 C235 115 265 74 394 74"/>
+                  <path pathLength="100" d="M106 156 C235 156 265 156 394 156"/>
+                  <path pathLength="100" d="M106 197 C235 197 265 33 394 33"/>
+                </g>
+                <g id="input-value">
+                  <rect x="40" y="-15" width="66" height="30" rx="6"/>
+                  <circle class="port" cx="106" r="3.3"/>
+                </g>
+                <g id="row">
+                  <use href="#input-value"/>
+                  <use class="output" href="#input-value" transform="translate(500 0) scale(-1 1)"/>
+                </g>
+              </defs>
+              <use href="#routes" class="route"/>
+              <use href="#routes" class="signal"/>
+              <g class="data">
+                <use href="#row" y="33"/>
+                <use href="#row" y="74"/>
+                <use href="#row" y="115"/>
+                <use href="#row" y="156"/>
+                <use href="#row" y="197"/>
+              </g>
+              <g class="input">
+                <text x="73" y="34">42</text><text x="73" y="75">86</text>
+                <text x="73" y="116">17</text><text x="73" y="157">63</text>
+                <text x="73" y="198">09</text>
+              </g>
+              <g class="result">
+                <text x="427" y="34">09</text><text x="427" y="75">17</text>
+                <text x="427" y="116">42</text><text x="427" y="157">63</text>
+                <text x="427" y="198">86</text>
+              </g>
+              <g class="diagram-label">
+                <text x="73" y="-2">Input</text><text x="427" y="-2">Sorted</text>
+              </g>
+              <g class="index-label">
+                <text x="10" y="34">[0]</text><text x="490" y="34">[4]</text>
+                <text x="10" y="75">[1]</text><text x="490" y="75">[2]</text>
+                <text x="10" y="116">[2]</text><text x="490" y="116">[0]</text>
+                <text x="10" y="157">[3]</text><text x="490" y="157">[3]</text>
+                <text x="10" y="198">[4]</text><text x="490" y="198">[1]</text>
+              </g>
+            </svg>
+            <figcaption>Key endings in decimal. Brackets show the original indices.</figcaption>
+          </figure>
+        </div>
+      </header>
+
+      <div class="wrap guide-layout">
+        <aside aria-label="Article navigation">
+          <h2>On this page</h2>
+          <ol>
+            <li><a href="#example">Sorting five keys</a></li>
+            <li><a href="#radix">The radix pass</a></li>
+            <li><a href="#api">Choosing an API</a></li>
+            <li><a href="#performance">Time and memory</a></li>
+            <li><a href="#code">C example</a></li>
+          </ol>
+          <label class="motion default-motion">Animations<input type="checkbox" role="switch" checked></label>
+        <label class="motion reduced-motion">Animations<input type="checkbox" role="switch"></label>
+        </aside>
+        <div class="prose" itemprop="articleBody">
+          <section id="example">
+            <h2>How the PipeSort algorithm works</h2>
+            <p>Imagine sorting five 256-bit integers that differ only in the last byte. Moving a whole key would mean copying 32 bytes at a time. PipeSort can move a four-byte index instead.</p>
+            <p>Here are the last bytes in decimal, each with its original array index in brackets. Select an insertion to see how the index array changes. The keys themselves stay where they started.</p>
+            <fieldset class="experiment sort">
+              <legend>Follow the index order</legend>
+              <div class="choices">
+                <label><input type="radio" name="sort" class="pick-0" checked><span>Start</span></label>
+                <label><input type="radio" name="sort" class="pick-1"><span>Insert 17</span></label>
+                <label><input type="radio" name="sort" class="pick-2"><span>Insert 63</span></label>
+                <label><input type="radio" name="sort" class="pick-3"><span>Insert 09</span></label>
+              </div>
+              <svg class="tiles" viewBox="0 0 590 128" role="img" aria-label="Key endings above their original indices. Choose an insertion to follow the order of the indices.">
+                <g class="tile item-0" style="--start:0">
+                  <rect width="100" height="68" x="5" y="9" rx="11"/>
+                  <text x="55" y="45">42</text>
+                  <text class="id" x="55" y="106">[0]</text>
+                </g>
+                <g class="tile item-1" style="--start:1">
+                  <rect width="100" height="68" x="5" y="9" rx="11"/>
+                  <text x="55" y="45">86</text>
+                  <text class="id" x="55" y="106">[1]</text>
+                </g>
+                <g class="tile item-2" style="--start:2">
+                  <rect width="100" height="68" x="5" y="9" rx="11"/>
+                  <text x="55" y="45">17</text>
+                  <text class="id" x="55" y="106">[2]</text>
+                </g>
+                <g class="tile item-3" style="--start:3">
+                  <rect width="100" height="68" x="5" y="9" rx="11"/>
+                  <text x="55" y="45">63</text>
+                  <text class="id" x="55" y="106">[3]</text>
+                </g>
+                <g class="tile item-4" style="--start:4">
+                  <rect width="100" height="68" x="5" y="9" rx="11"/>
+                  <text x="55" y="45">09</text>
+                  <text class="id" x="55" y="106">[4]</text>
+                </g>
+              </svg>
+              <div class="readout" aria-live="polite">
+                <p class="state-0"><b>Start with indices [0, 1, 2, 3, 4].</b> The first two endings, 42 and 86, are already in order. The next key ends in 17.</p>
+                <p class="state-1"><b>Index 2 moves to the front.</b> Both 86 and 42 are larger than 17. Shift their indices one place right and put index 2 in the gap.</p>
+                <p class="state-2"><b>Index 3 goes between 0 and 1.</b> The ending 63 belongs after 42 and before 86. Only the index for 86 needs to shift.</p>
+                <p class="state-3"><b>The result is [4, 2, 0, 3, 1].</b> The key ending in 09 is the smallest. Its index, 4, moves ahead of all four entries.</p>
+              </div>
+            </fieldset>
+            <p>Reading the keys through the final indices gives <code>09, 17, 42, 63, 86</code>. For example, <code>keys[idx[0]]</code> reads <code>keys[4]</code>, the key ending in 09. The leading zero is only for display.</p>
+            <p>This small example uses <strong>insertion sort</strong>. Each step takes one index and shifts larger entries to the right. Equal entries never shift past one another. That preserves the input order of ties, a property called stability.</p>
+          </section>
+
+          <section id="radix">
+            <h2>How a radix pass skips shared bytes</h2>
+            <p>For groups larger than 48 indices, PipeSort starts with the most significant byte. Two unsigned integers that first differ here are already ordered by that byte, regardless of the bytes that follow.</p>
+            <p>Take 64 keys of 512 bits each. Give every key the same first seven 64-bit words. Set the last word of key <code>i</code> to <code>i % 32</code>. All 64 keys now share 63 of their 64 bytes.</p>
+            <div class="word-map">
+              <div class="words" aria-label="Seven identical 64-bit words, then a final word whose lowest byte varies">
+                <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><b>i % 32</b>
+              </div>
+              <p>Seven shared words <span>Last word</span></p>
+              <div class="bytes" aria-label="Final word in hexadecimal for key 31">
+                <span>00</span><span>00</span><span>00</span><span>00</span><span>00</span><span>00</span><span>00</span><b>1F</b>
+              </div>
+              <p>Final word for key 31, in hexadecimal</p>
+            </div>
+            <ol class="steps">
+              <li><strong>Count the byte values.</strong> Each byte has 256 possible values. While counting, PipeSort compares each 64-bit word with the first one using XOR and combines the differences with OR. A zero byte in that combined mask means every key agrees there.</li>
+              <li><strong>Skip identical bytes.</strong> If the current byte has just one value, distributing the indices would leave their order unchanged. The mask lets the algorithm skip other identical bytes in the same word. In this example the first split happens at the final byte.</li>
+              <li><strong>Turn counts into starting positions.</strong> Each ending from 0 through 31 occurs twice. Adding the earlier counts gives position 0 for ending 0, position 2 for ending 1, position 4 for ending 2, and so on.</li>
+              <li><strong>Distribute the indices in input order.</strong> Write each index to the next free position for its byte in the scratch array. Copy the resulting indices back. When more bytes remain, process each group of equal bytes separately.</li>
+            </ol>
+            <h3>Why index 32 can come before index 0</h3>
+            <p>Feed the same keys to PipeSort with the indices reversed, starting at 63. Indices 32 and 0 both refer to a key ending in zero. Because 32 arrives first, the sorted indices begin <code>[32, 0, 33, 1, 34, 2, …]</code>. The order of ties depends on the input index array.</p>
+          </section>
+
+          <section id="api">
+            <h2>Which function should you use?</h2>
+            <p>PipeSort reads unsigned keys with the most significant 64-bit word first. Choose the function based on whether the data can move.</p>
+            <dl class="functions">
+              <dt><code>psort_u256_index</code> and <code>psort_u512_index</code></dt>
+              <dd>Use a stable view of the keys when other data still refers to their original positions. Supply valid 32-bit indices and a separate scratch array of the same length. You can reuse the scratch space.</dd>
+              <dt><code>psort_u128</code></dt>
+              <dd>Sort pairs of high and low words in place. Above 48 keys, first check whether the range is already sorted. Otherwise, find the highest bit that differs and put keys with a zero at that bit before keys with a one. Repeat within each partition. Small ranges use insertion sort.</dd>
+              <dt><code>psort_u</code></dt>
+              <dd>Use this for a flat array of arbitrary-width keys. Pass the number of 64-bit words per key as <code>limbs</code>. The in-place partition skips identical leading words and switches to insertion sort at 16 keys or fewer.</dd>
+            </dl>
+            <p>Only the index functions promise stability. For a 128-bit value such as <code>{1, 0}</code>, the high word takes priority. It follows <code>{0, UINT64_MAX}</code> even though its low word is smaller.</p>
+          </section>
+
+          <section id="performance">
+            <h2>Time and memory</h2>
+            <p>A distributing pass through <code>m</code> indices costs <code>O(m + 256)</code> for counting, calculating positions and moving indices. For fixed 256-bit or 512-bit keys, a path has at most 32 or 64 byte positions. The small insertion sorts are bounded by the 48-entry cutoff.</p>
+            <p>For <code>n</code> keys, the index and scratch arrays together take <code>8n</code> bytes, plus the call stack and counters. For 200,000 keys that is 1.6 MB. A second full array of 512-bit keys would take 12.8 MB.</p>
+            <h3>Sorting 200,000 keys</h3>
+            <table class="numbers">
+              <thead><tr><th scope="col">Input</th><th scope="col">PipeSort</th><th scope="col">std::sort</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">128-bit, already sorted</th><td>0.064 ms</td><td>1.117 ms</td></tr>
+                <tr><th scope="row">256-bit, random</th><td>2.058 ms</td><td>10.390 ms</td></tr>
+                <tr><th scope="row">512-bit, 448 shared bits</th><td>3.344 ms</td><td>20.815 ms</td></tr>
+              </tbody>
+            </table>
+            <p class="note">The <a href="https://github.com/perke0/PipeSort/blob/882ac3433f8ee2532519c645a61e6b44232fa830/README.md#where-pipesort-shines">project benchmark</a> reports medians of seven runs on Windows with a Ryzen 7 9700X and GCC 16.2. Both methods sorted 128-bit values directly and used indices for wider keys. Setup and verification were excluded. Timings vary by machine and input.</p>
+          </section>
+
+          <section id="code">
+            <h2>Try PipeSort in C</h2>
+            <p>This program checks every index from the five-key example. The header also works with C++11.</p>
+            <div class="codebox">
+              <div><span>example.c</span><span>C11</span></div>
+              <pre tabindex="0" aria-label="PipeSort C example"><code><span>#include</span> "pipesort.h"
+<span>#include</span> &lt;assert.h&gt;
+
+<span>int</span> main(<span>void</span>) {
+    <span>const</span> <span>psort_u256_t</span> keys[] = {
+        {1, 2, 3, 42}, {1, 2, 3, 86},
+        {1, 2, 3, 17}, {1, 2, 3, 63},
+        {1, 2, 3, 9}
+    };
+    <span>uint32_t</span> idx[] = {0, 1, 2, 3, 4};
+    <span>uint32_t</span> tmp[5];
+
+    psort_u256_index(idx, tmp, keys, 5);
+
+    <span>const</span> <span>uint32_t</span> expected[] = {4, 2, 0, 3, 1};
+    for (<span>int</span> i = 0; i &lt; 5; ++i)
+        assert(idx[i] == expected[i]);
+    <span>return</span> 0;
+}</code></pre>
+            </div>
+            <p>Save this as <code>example.c</code> beside <a href="https://github.com/perke0/PipeSort/blob/main/include/pipesort/pipesort.h">pipesort.h</a>. Compile with <code>cc -std=c11 -O3 example.c -o example</code>. The program exits with status zero when all checks pass.</p>
+          </section>
+
+          <div class="ending">
+            <a class="github-link" href="https://github.com/perke0/PipeSort"><svg class="icon" aria-hidden="true"><use href="#github"/></svg>PipeSort on GitHub</a>
+            <a href="../bucketsearch/index.html">Explore BucketSearch</a>
+          </div>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="../index.html"><img src="../mark.svg" width="24" height="26" alt="">MPVault</a>
+      <small>© 2026 Matija Perovic</small>
+    </div>
+  </footer>
+</body>
+</html>

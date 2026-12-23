@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mpvault.vastsiren65536.chatgpt.site/sitemap.xml

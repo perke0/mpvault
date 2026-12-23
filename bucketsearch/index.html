@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080c10">
+  <title>BucketSearch algorithm explained – 64-bit lookups | MPVault</title>
+  <meta name="description" content="See how BucketSearch finds the first match in sorted 64-bit data. Build a prefix table, trace hits and misses, choose a bucket size and run a C example.">
+  <meta name="author" content="Matija Perovic">
+  <link rel="canonical" href="https://mpvault.vastsiren65536.chatgpt.site/bucketsearch/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MPVault">
+  <meta property="og:title" content="BucketSearch algorithm explained – 64-bit lookups | MPVault">
+  <meta property="og:description" content="See how BucketSearch finds the first match in sorted 64-bit data. Build a prefix table, trace hits and misses, choose a bucket size and run a C example.">
+  <meta property="og:url" content="https://mpvault.vastsiren65536.chatgpt.site/bucketsearch/">
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../guide.css">
+</head>
+<body class="guide bucket">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.388-1.335-1.757-1.335-1.757-1.087-.743.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.997.108-.775.417-1.305.76-1.605-2.665-.305-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.304-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.872.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.62-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.595 24 12.297c0-6.627-5.373-12-12-12"/>
+    </symbol>
+    <symbol id="search" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+        <circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/>
+      </g>
+    </symbol>
+    <symbol id="info" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9.1"/><path d="M12 11v5m0-8.5v.3"/>
+      </g>
+    </symbol>
+  </svg>
+
+  <a class="skip" href="#example">Skip to example</a>
+  <header class="site-header">
+    <nav class="wrap" aria-label="Main navigation">
+      <a class="brand" href="../index.html" aria-label="MPVault home"><img src="../mark.svg" width="34" height="36" alt="">MPVault</a>
+      <a href="../index.html#projects">Projects</a>
+      <a href="../index.html#about">About</a>
+      <a class="github-link" href="https://github.com/perke0/BucketSearch" aria-label="BucketSearch on GitHub">
+        <svg class="icon" aria-hidden="true"><use href="#github"/></svg><span>GitHub</span>
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <article itemscope itemtype="https://schema.org/TechArticle">
+      <link itemprop="mainEntityOfPage" href="https://mpvault.vastsiren65536.chatgpt.site/bucketsearch/">
+      <meta itemprop="headline" content="BucketSearch algorithm explained">
+      <header class="guide-hero">
+        <div class="wrap">
+          <div class="summary">
+            <ol class="crumbs" aria-label="Breadcrumb" itemscope itemtype="https://schema.org/BreadcrumbList">
+              <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                <a href="../index.html" itemprop="item"><span itemprop="name">MPVault</span></a><meta itemprop="position" content="1">
+              </li>
+              <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                <span itemprop="name">BucketSearch</span><meta itemprop="position" content="2">
+              </li>
+            </ol>
+            <h1>Bucket<span>Search</span></h1>
+            <p itemprop="description">How the BucketSearch algorithm uses a table of boundaries to find the first matching 64-bit integer in a sorted array.</p>
+            <div class="byline">
+              <span itemprop="author" itemscope itemtype="https://schema.org/Person">
+                By <a itemprop="url" href="https://github.com/perke0"><span itemprop="name">Matija Perovic</span></a>
+              </span>
+              <div class="languages"><span>C99</span><span>C++11</span><span>MIT</span></div>
+            </div>
+          </div>
+          <figure class="demo">
+            <svg viewBox="0 0 500 230" role="img" aria-labelledby="bucket-diagram">
+              <title id="bucket-diagram">Searching for 103 selects bucket 01. There are two copies of 103. The first is at index 3.</title>
+              <defs>
+                <g id="bin">
+                  <path d="M-42 104v76q0 10 10 10h64q10 0 10-10v-76" stroke-width="1.5" stroke-linecap="round"/>
+                  <circle class="port" cy="104" r="3"/>
+                </g>
+                <path id="target-route" pathLength="100" d="M250 55V62Q250 74 238 74H205Q193 74 193 86V104"/>
+              </defs>
+              <g class="branch" fill="none" stroke-width="1.5">
+                <path d="M250 55V62Q250 74 238 74H91Q79 74 79 86V104"/>
+                <path d="M250 55V62Q250 74 262 74H295Q307 74 307 86V104"/>
+                <path d="M250 55V62Q250 74 262 74H409Q421 74 421 86V104"/>
+              </g>
+              <use href="#target-route" class="route"/>
+              <use href="#target-route" class="signal"/>
+              <g class="data">
+                <use href="#bin" x="79"/>
+                <use href="#bin" x="193" class="selected"/>
+                <use href="#bin" x="307"/>
+                <use href="#bin" x="421"/>
+              </g>
+              <g class="query">
+                <rect x="201" y="15" width="98" height="40" rx="9"/>
+                <use x="215" y="25" width="20" height="20" href="#search"/>
+                <text x="261" y="36">103</text>
+              </g>
+              <g class="keys">
+                <text x="79" y="148">100</text>
+                <text x="79" y="174">101</text>
+                <text x="193" y="122">102</text>
+                <rect class="match" x="159" y="135" width="68" height="24" rx="5"/>
+                <text class="found" x="193" y="148">103</text>
+                <text x="193" y="174">103</text>
+                <text x="307" y="150">–</text>
+                <text x="421" y="174">107</text>
+              </g>
+              <g class="prefix">
+                <text x="79" y="211">00</text>
+                <text class="active" x="193" y="211">01</text>
+                <text x="307" y="211">10</text>
+                <text x="421" y="211">11</text>
+              </g>
+            </svg>
+            <figcaption>The prefix 01 selects the bucket with both copies of 103.</figcaption>
+          </figure>
+        </div>
+      </header>
+
+      <div class="wrap guide-layout">
+        <aside aria-label="Article navigation">
+          <h2>On this page</h2>
+          <ol>
+            <li><a href="#example">Finding the first match</a></li>
+            <li><a href="#table">Building the table</a></li>
+            <li><a href="#lower-bound">Searching a bucket</a></li>
+            <li><a href="#performance">Choosing the prefix size</a></li>
+            <li><a href="#code">C example</a></li>
+          </ol>
+          <label class="motion default-motion">Animations<input type="checkbox" role="switch" checked></label>
+        <label class="motion reduced-motion">Animations<input type="checkbox" role="switch"></label>
+        </aside>
+        <div class="prose" itemprop="articleBody">
+          <section id="example">
+            <h2>How the BucketSearch algorithm works</h2>
+            <p>Suppose a log records two events at tick 103. You want the first one, so you can read every event at that time. BucketSearch uses the leading bits of a key’s distance from the smallest value to narrow the search to one slice of the array.</p>
+            <p>Choose a query below. The numbers in brackets are zero-based array indices. A tinted cell belongs to the selected bucket, and the brightest cell marks the first match.</p>
+            <fieldset class="experiment find">
+              <legend>Choose a key to look up</legend>
+              <div class="choices">
+                <label><input type="radio" name="find" class="pick-0" checked><span>103</span></label>
+                <label><input type="radio" name="find" class="pick-1"><span>105</span></label>
+                <label><input type="radio" name="find" class="pick-2"><span>107</span></label>
+                <label><input type="radio" name="find" class="pick-3"><span>99</span></label>
+              </div>
+              <svg class="tiles" viewBox="0 0 592 128" role="img" aria-label="The six sorted keys above their zero-based indices. Highlighted keys belong to the selected bucket.">
+                <g class="cell idx-0" transform="translate(0 0)">
+                  <rect x="2" y="9" width="88" height="68" rx="10"/>
+                  <text x="46" y="45">100</text>
+                  <text class="id" x="46" y="106">[0]</text>
+                </g>
+                <g class="cell idx-1" transform="translate(100 0)">
+                  <rect x="2" y="9" width="88" height="68" rx="10"/>
+                  <text x="46" y="45">101</text>
+                  <text class="id" x="46" y="106">[1]</text>
+                </g>
+                <g class="cell idx-2" transform="translate(200 0)">
+                  <rect x="2" y="9" width="88" height="68" rx="10"/>
+                  <text x="46" y="45">102</text>
+                  <text class="id" x="46" y="106">[2]</text>
+                </g>
+                <g class="cell idx-3" transform="translate(300 0)">
+                  <rect x="2" y="9" width="88" height="68" rx="10"/>
+                  <text x="46" y="45">103</text>
+                  <text class="id" x="46" y="106">[3]</text>
+                </g>
+                <g class="cell idx-4" transform="translate(400 0)">
+                  <rect x="2" y="9" width="88" height="68" rx="10"/>
+                  <text x="46" y="45">103</text>
+                  <text class="id" x="46" y="106">[4]</text>
+                </g>
+                <g class="cell idx-5" transform="translate(500 0)">
+                  <rect x="2" y="9" width="88" height="68" rx="10"/>
+                  <text x="46" y="45">107</text>
+                  <text class="id" x="46" y="106">[5]</text>
+                </g>
+              </svg>
+              <div class="readout" aria-live="polite">
+                <p class="state-0"><b>First match at index 3.</b> The offset is 3, or <code>011</code> in binary. Prefix <code>01</code> selects indices 2 through 4. The first of the two matching values wins.</p>
+                <p class="state-1"><b>Empty bucket. Return −1.</b> The offset is 5, or <code>101</code>. Prefix <code>10</code> has equal start and end boundaries, so there are no keys to inspect.</p>
+                <p class="state-2"><b>Match at index 5.</b> The offset is 7, or <code>111</code>. Prefix <code>11</code> selects a bucket with just one entry, the final key.</p>
+                <p class="state-3"><b>Out of range. Return −1.</b> The query is below the first key, 100. BucketSearch can stop before it computes an offset or reads a table entry.</p>
+              </div>
+            </fieldset>
+            <p>The six timestamps stay in one sorted array. A bucket is just a range of indices into that array, so building the table never moves an event.</p>
+          </section>
+
+          <section id="table">
+            <h2>Building the table once</h2>
+            <p>Start with the sorted values <code>[100, 101, 102, 103, 103, 107]</code>. Subtract the smallest key, 100, from each value to get <code>[0, 1, 2, 3, 3, 7]</code>. The span is 7, so every offset fits in three bits.</p>
+            <p>Choose <code>k = 2</code>. The first two bits of each three-bit offset select one of four buckets. Reading all offsets at the same width matters. An offset of 1 is <code>001</code>, which puts it in bucket <code>00</code>.</p>
+            <table class="buckets">
+              <thead><tr><th scope="col">Prefix</th><th scope="col">Offsets in binary</th><th scope="col">Keys</th><th scope="col">Range</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">00</th><td><b>00</b>0, <b>00</b>1</td><td>100, 101</td><td>[0, 2)</td></tr>
+                <tr><th scope="row">01</th><td><b>01</b>0, <b>01</b>1, <b>01</b>1</td><td>102, 103, 103</td><td>[2, 5)</td></tr>
+                <tr><th scope="row">10</th><td>None</td><td>Empty</td><td>[5, 5)</td></tr>
+                <tr><th scope="row">11</th><td><b>11</b>1</td><td>107</td><td>[5, 6)</td></tr>
+              </tbody>
+            </table>
+            <h3>Why four buckets need five entries</h3>
+            <p>In sorted order the prefixes can only stay the same or increase. A single pass can record where each prefix begins. Append the array length as the final boundary to get <code>start = [0, 2, 5, 5, 6]</code>.</p>
+            <p>Bucket <code>p</code> starts at <code>start[p]</code> and stops just before <code>start[p + 1]</code>. The repeated 5 marks an empty bucket. No list of keys or extra count is needed.</p>
+            <p>Using relative offsets also makes the layout independent of the starting timestamp. Adding a million to every timestamp leaves the offsets unchanged.</p>
+          </section>
+
+          <section id="lower-bound">
+            <h2>Why the first 103 wins</h2>
+            <p>The query has offset <code>103 − 100 = 3</code>. Written as <code>011</code>, that selects prefix <code>01</code>. The boundaries give a half-open range of <code>[2, 5)</code>, containing 102, 103 and 103.</p>
+            <ol class="steps">
+              <li><strong>Inspect index 3.</strong> The midpoint holds 103. An earlier match is still possible, so keep 3 as the upper boundary and continue in <code>[2, 3)</code>.</li>
+              <li><strong>Inspect index 2.</strong> The value 102 is too small. Move the lower boundary to 3. The two boundaries now agree.</li>
+              <li><strong>Check equality.</strong> The first key greater than or equal to the query is at index 3. It equals 103, so return <code>3</code>. If it were greater, the answer would be <code>−1</code>.</li>
+            </ol>
+            <p>This is a <strong>lower-bound search</strong> within one bucket. Queries outside the full range, in an empty bucket or outside the selected bucket’s endpoints can stop before that search begins.</p>
+            <h3>What changes for negative keys?</h3>
+            <p>With <code>[-80, -5, -5, 0, 12, 90]</code>, the first −5 is at index 1. Use the <code>bucketsearch_i64_*</code> functions to preserve signed order. They convert both operands to unsigned before subtracting the base, so even the distance from the smallest to the largest signed 64-bit value fits.</p>
+            <p>A key of −1 is valid. A <em>returned index</em> of −1 means a miss or a detected error. Use the same signed or unsigned API for both building and searching.</p>
+          </section>
+
+          <section id="performance">
+            <h2>Choosing the prefix size</h2>
+            <p>A larger <code>k</code> creates more buckets. That can shorten each search, but each extra bit doubles the number of buckets to initialize. The table requires <code>2ᵏ + 1</code> entries of type <code>size_t</code>. With eight-byte entries, <code>k = 16</code> takes 512 KiB plus eight bytes. At <code>k = 19</code> the cost rises to 4 MiB plus eight bytes.</p>
+            <p>Building costs <code>O(n + 2ᵏ)</code>. Selecting a bucket costs constant time. Searching a bucket with <code>m</code> keys takes <code>O(log(m + 1))</code> comparisons, with a worst case of <code>O(log n)</code> when most keys share a prefix.</p>
+            <h3>When does building the table pay off?</h3>
+            <p>These timings include one build and a batch of lookups on one million sorted IDs with irregular gaps. The table cost outweighs the savings at 10,000 lookups. At one million lookups the same build cost is spread across many more queries.</p>
+            <table class="numbers">
+              <thead><tr><th scope="col">Lookups</th><th scope="col">Best k</th><th scope="col">BucketSearch</th><th scope="col">Binary search</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">10,000</th><td>14</td><td>0.97 ms</td><td>0.95 ms</td></tr>
+                <tr><th scope="row">100,000</th><td>16</td><td>3.28 ms</td><td>9.48 ms</td></tr>
+                <tr><th scope="row">1,000,000</th><td>19</td><td>20.11 ms</td><td>95.19 ms</td></tr>
+              </tbody>
+            </table>
+            <p class="note">The <a href="https://github.com/perke0/BucketSearch/blob/2a0c769e740000d48718a2db18be0c0521f25dc3/README.md#choosing-k">project benchmark</a> reports seven-round medians on Windows with a Ryzen 7 9700X and GCC 16.2. Half the lookups matched. Each row uses the fastest tested prefix size for that batch. Timings depend on the distribution and hardware.</p>
+            <p>For a few lookups or frequently changing data, try binary search first. For repeated lookups, check the largest gap between consecutive boundaries. One extreme outlier can leave nearly the whole array in one bucket.</p>
+          </section>
+
+          <section id="code">
+            <h2>Try BucketSearch in C</h2>
+            <p>Build the table once, then check all four example queries. Pass capacity in <strong>entries</strong>. The checked build rejects unsorted input. Keep the keys, length, prefix size and table unchanged between lookups, and rebuild after a change.</p>
+            <div class="codebox">
+              <div><span>example.c</span><span>C99</span></div>
+              <pre tabindex="0" aria-label="BucketSearch C example"><code><span>#include</span> "bucketsearch.h"
+<span>#include</span> &lt;assert.h&gt;
+
+<span>int</span> main(<span>void</span>) {
+    <span>const</span> <span>uint64_t</span> a[] = {100, 101, 102, 103, 103, 107};
+    <span>const</span> <span>size_t</span> n = sizeof a / sizeof a[0];
+    <span>enum</span> { k = 2, entries = (1 &lt;&lt; k) + 1 };
+    <span>size_t</span> start[entries];
+
+    <span>int</span> status = bucketsearch_u64_build_checked(
+        a, n, k, start, entries);
+    <span>if</span> (status != 0) <span>return</span> 1;
+
+    <span>const</span> <span>uint64_t</span> queries[] = {103, 105, 107, 99};
+    <span>const</span> <span>ptrdiff_t</span> expected[] = {3, -1, 5, -1};
+    for (<span>int</span> i = 0; i &lt; 4; ++i) {
+        <span>ptrdiff_t</span> result = bucketsearch_u64_find_checked(
+            a, n, k, start, entries, queries[i]);
+        assert(result == expected[i]);
+    }
+    <span>return</span> 0;
+}</code></pre>
+            </div>
+            <p>Save this as <code>example.c</code> beside <a href="https://github.com/perke0/BucketSearch/blob/main/include/bucketsearch/bucketsearch.h">bucketsearch.h</a>. Compile with <code>cc -std=c99 -O3 example.c -o example</code>. The program exits with status zero when all checks pass.</p>
+            <p>For a prefix size chosen at runtime, use <code>bucketsearch_u64_table_entries(k)</code> to size the buffer. Supported values run from 1 to 24. Check for a zero result before allocating and use heap storage for large tables.</p>
+          </section>
+
+          <div class="ending">
+            <a class="github-link" href="https://github.com/perke0/BucketSearch"><svg class="icon" aria-hidden="true"><use href="#github"/></svg>BucketSearch on GitHub</a>
+            <a href="../pipesort/index.html">Explore PipeSort</a>
+          </div>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="../index.html"><img src="../mark.svg" width="24" height="26" alt="">MPVault</a>
+      <small>© 2026 Matija Perovic</small>
+    </div>
+  </footer>
+</body>
+</html>
